@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
+#include <HalGPIO.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -28,6 +29,7 @@
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OtaUpdateActivity.h"
+#include "PomodoroActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
@@ -123,7 +125,12 @@ void SettingsActivity::rebuildSettings() {
   };
   const size_t count = std::count_if(all.begin(), all.end(), include);
   settings.clear();
-  settings.reserve(count + EXTRA_ROWS_PER_SECTION);
+  size_t extraRows = EXTRA_ROWS_PER_SECTION;
+#if FREEINK_DEVICE_X3
+  const bool showPomodoro = section == SettingsSection::General && gpio.deviceIsX3();
+  if (showPomodoro) ++extraRows;
+#endif
+  settings.reserve(count + extraRows);
 
   const auto addAction = [this](SettingsSection target, StrId name, SettingAction action) {
     if (target == section) settings.push_back(SettingInfo::Action(name, action));
@@ -187,6 +194,9 @@ void SettingsActivity::rebuildSettings() {
   }
 #endif
 
+#if FREEINK_DEVICE_X3
+  if (showPomodoro) addAction(SettingsSection::General, StrId::STR_POMODORO, SettingAction::Pomodoro);
+#endif
   // Clock configuration only exists where the RTC probe found hardware.
   if (halClock.isAvailable()) {
     addAction(SettingsSection::General, StrId::STR_CLOCK, SettingAction::ClockSettings);
@@ -585,6 +595,15 @@ void SettingsActivity::toggleSelectedSetting() {
           LOG_ERR("SETTINGS", "OOM: KeyboardLayoutsActivity");
         }
         break;
+#if FREEINK_DEVICE_X3
+      case SettingAction::Pomodoro:
+        if (auto activity = makeUniqueNoThrow<PomodoroActivity>(renderer, mappedInput)) {
+          startActivityForResult(std::move(activity), nullptr);
+        } else {
+          LOG_ERR("SETTINGS", "OOM: PomodoroActivity");
+        }
+        break;
+#endif
       case SettingAction::About:
         if (auto activity = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(activity), nullptr);

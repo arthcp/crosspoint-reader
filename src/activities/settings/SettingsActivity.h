@@ -1,4 +1,5 @@
 #pragma once
+#include <BoardConfig.h>
 #include <I18n.h>
 #include <VectorFontSupport.h>
 
@@ -39,6 +40,9 @@ enum class SettingAction {
   ControlsSide,
   ControlsTouch,
   About,
+#if FREEINK_DEVICE_X3
+  Pomodoro,
+#endif
 #if FREEINK_DEVICE_EEGO_A4
   CalibrateDisplay,
 #endif

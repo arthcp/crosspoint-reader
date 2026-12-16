@@ -210,7 +210,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Pomodoro (X3 personal build), Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -354,6 +354,10 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - "Refresh" - A short press triggers a manual full-screen refresh, useful for clearing ghosting
 
 #### 3.6.4 System
+
+**Pomodoro** is available in this personal build on the X3. Open **Settings → System → Pomodoro** and press **Confirm** to start 25 minutes of focus. A five-minute break starts automatically. The timer is silent. It updates every ten seconds and counts down the last ten seconds of each phase one second at a time.
+
+Press **Confirm** to pause, resume, or start another session after **Done**. Press **Previous** while paused to reset to 25 minutes. **Back** or putting the reader to sleep discards the session. The reader stays awake while the timer runs. Normal auto-sleep applies while paused or finished.
 
 **About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**
 
