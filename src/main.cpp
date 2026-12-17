@@ -58,6 +58,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/CrossPointWebServer.h"
+#include "platform/TrialBoot.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
@@ -696,6 +697,109 @@ void setupDisplayAndFonts(bool seamless = false) {
   LOG_DBG("MAIN", "Fonts setup");
 }
 
+#if FREEINK_DEVICE_X3
+static void drawTrialPrompt() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  const int x = left + metrics.contentSidePadding;
+  const int width = renderer.getScreenWidth() - right - x - metrics.contentSidePadding;
+  const int middle = (renderer.getScreenHeight() + top - bottom) / 2;
+  const int line = renderer.getLineHeight(UI_10_FONT_ID);
+  renderer.clearScreen();
+  UITheme::drawCenteredWrappedText(renderer, Rect{x, middle - 4 * line, width, 2 * line}, UI_12_FONT_ID,
+                                   tr(STR_TRIAL_QUESTION), 2, true, EpdFontFamily::BOLD);
+  UITheme::drawCenteredWrappedText(renderer, Rect{x, middle - 2 * line, width, 2 * line}, UI_10_FONT_ID,
+                                   CROSSPOINT_VERSION, 2);
+  UITheme::drawCenteredWrappedText(renderer, Rect{x, middle, width, 5 * line}, UI_10_FONT_ID,
+                                   tr(STR_TRIAL_INSTRUCTIONS), 5);
+  const auto labels = mappedInputManager.mapLabels(tr(STR_TRIAL_REVERT), tr(STR_TRIAL_KEEP), "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer(HalDisplay::FULL_REFRESH);
+}
+
+static bool acceptTrial() {
+  // setup owns input until the decision. Do not dispatch shortcuts or sleep.
+  using Button = MappedInputManager::Button;
+  constexpr uint32_t TIMEOUT_MS = 60000;
+  constexpr uint32_t HOLD_MS = 2000;
+  constexpr uint32_t SETTLE_MS = 250;
+  const uint32_t start = millis();
+  enum class Gesture { WaitForIdle, Ready, Holding, Released };
+  Gesture gesture = Gesture::WaitForIdle;
+  uint32_t since = start;
+  while (true) {
+    delay(10);
+#ifdef SIMULATOR
+    // The simulator normally resets edge latches and presents SDL frames in loop().
+    gpio.beginFrame();
+    display.presentIfNeeded();
+    if (display.shouldQuit()) return false;
+#endif
+    mappedInputManager.update();
+    const uint32_t now = millis();
+    const bool down = mappedInputManager.isPressed(Button::Confirm);
+    if (now - start >= TIMEOUT_MS || mappedInputManager.isPressed(Button::Back) || mappedInputManager.isPowerHeld())
+      return false;
+    // Front keys share an ADC ladder. A transition to a second key can look like a release.
+    const bool other = mappedInputManager.isPressed(Button::Left) || mappedInputManager.isPressed(Button::Right) ||
+                       mappedInputManager.isPressed(Button::Up) || mappedInputManager.isPressed(Button::Down);
+    if (other) {
+      gesture = Gesture::WaitForIdle;
+      since = now;
+      continue;
+    }
+    switch (gesture) {
+      case Gesture::WaitForIdle:
+        if (down)
+          since = now;
+        else if (now - since >= SETTLE_MS)
+          gesture = Gesture::Ready;
+        break;
+      case Gesture::Ready:
+        if (down && mappedInputManager.wasPressed(Button::Confirm)) {
+          gesture = Gesture::Holding;
+          since = now;
+        }
+        break;
+      case Gesture::Holding:
+        if (!down) {
+          gesture = mappedInputManager.wasReleased(Button::Confirm) && now - since >= HOLD_MS ? Gesture::Released
+                                                                                              : Gesture::WaitForIdle;
+          since = now;
+        }
+        break;
+      case Gesture::Released:
+        if (down) {
+          gesture = Gesture::WaitForIdle;
+          since = now;
+        } else if (now - since >= SETTLE_MS) {
+          return true;
+        }
+        break;
+    }
+  }
+}
+
+static void runTrialBoot() {
+  activityManager.goHome();
+  activityManager.requestUpdateAndWait();
+  if (!activityManager.isForegroundHomeShown()) trial_boot::restart();
+  {
+    RenderLock lock;
+    drawTrialPrompt();
+  }
+  LOG_INF("TRIAL", "Waiting for decision");
+  if (!acceptTrial()) trial_boot::restart();
+  if (!trial_boot::confirm()) {
+    LOG_ERR("TRIAL", "Could not verify confirmation");
+    trial_boot::restart();
+  }
+  LOG_INF("TRIAL", "Confirmed");
+  activityManager.requestUpdateAndWait();
+}
+#endif
+
 void setup() {
   BoardConfig::holdPowerRails();
 
@@ -767,10 +871,34 @@ void setup() {
   LOG_INF("MAIN", "Device: %s", BoardConfig::ACTIVE.name);
 #endif
 
+#if FREEINK_DEVICE_X3
+  const auto bootState = trial_boot::state();
+  const bool trial = bootState == trial_boot::State::Pending;
+#else
+  constexpr bool trial = false;
+#endif
+
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
-  if (!Storage.begin()) {
+  const bool storageReady = Storage.begin();
+#if FREEINK_DEVICE_X3
+  if (bootState == trial_boot::State::Unavailable) {
+    // Keep the updater away from the fallback slot without creating a restart loop.
+    LOG_ERR("TRIAL", "Boot state unavailable");
+    setupDisplayAndFonts();
+    activityManager.goToFullScreenMessage(tr(STR_TRIAL_UNAVAILABLE), EpdFontFamily::BOLD);
+    halTiltSensor.deepSleep();
+    display.deepSleep();
+    if (storageReady) Storage.prepareForDeepSleep();
+    powerManager.startDeepSleep(gpio);
+    trial_boot::restart();
+  }
+#endif
+  if (!storageReady) {
     LOG_ERR("MAIN", "SD card initialization failed");
+#if FREEINK_DEVICE_X3
+    if (trial) trial_boot::restart();
+#endif
     setupDisplayAndFonts(isSilentReboot);
     activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
     return;
@@ -824,7 +952,7 @@ void setup() {
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
 
-  switch (wakeupReason) {
+  switch (trial ? HalGPIO::WakeupReason::Other : wakeupReason) {
     case HalGPIO::WakeupReason::PowerButton:
       // With Short Power Button Press = Sleep, a single click wakes on any
       // device; otherwise the button must remain held for a long press.
@@ -897,7 +1025,16 @@ void setup() {
   bool allowFastInitialReaderRefresh = false;
   bool cleanInitialHome = false;
 
-  setupDisplayAndFonts(resume != BootResume::Splash);
+  setupDisplayAndFonts(!trial && resume != BootResume::Splash);
+
+#if FREEINK_DEVICE_X3
+  if (trial) {
+    runTrialBoot();
+    mappedInputManager.beginPowerInput(true, mappedInputManager.isPowerHeld());
+    allowSleepAt = millis() + 2000;
+    return;
+  }
+#endif
 
   switch (resume) {
     case BootResume::Silent:

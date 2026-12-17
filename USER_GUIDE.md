@@ -94,14 +94,16 @@ If the frontlight doesn't come back on after the device wakes from sleep, check 
 To turn the device on or off, **press and hold the Power button for approximately half a second**.
 In the **[Controls Settings](#363-controls)** you can configure the power button to turn the device off with a short press instead of a long one.
 
-To reboot the device (for example after a firmware update or if it's frozen), press and release the Reset button, and then quickly press and hold the Power button for a few seconds.
+If a firmware trial is pending, resetting or pressing Power can discard the update. Wait for the trial prompt before resuming a book.
+
+To reboot a frozen device, press and release the Reset button, and then quickly press and hold the Power button for a few seconds.
 
 ### First Launch
 
 Upon turning the device on for the first time, you will be placed on the **[Home](#31-home-screen)** screen.
 
 > [!NOTE]
-> On subsequent restarts, the firmware will automatically reopen the last book you were reading.
+> On subsequent restarts, the firmware will automatically reopen the last book you were reading unless a firmware trial is pending.
 
 ---
 
@@ -210,7 +212,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Pomodoro (X3 personal build), Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -355,6 +357,10 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 #### 3.6.4 System
 
+**Pomodoro** is available in this personal build on the X3. Open **Settings → System → Pomodoro** and press **Confirm** to start 25 minutes of focus. A five-minute break starts automatically. The timer is silent. It updates every ten seconds and counts down the last ten seconds of each phase one second at a time.
+
+Press **Confirm** to pause, resume, or start another session after **Done**. Press **Previous** while paused to reset to 25 minutes. **Back** or putting the reader to sleep discards the session. The reader stays awake while the timer runs. Normal auto-sleep applies while paused or finished.
+
 **About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**
 
 - **Time to Auto-Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
@@ -374,6 +380,8 @@ Side buttons, and Taps and gestures where supported by the device. See the
 - **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
 
 - **Check for updates**: Check for Crosspoint firmware updates over Wi-Fi. Firmware can also be updated without a USB connection by placing a `firmware.bin` file on the SD card. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
+
+  **First boot on this fork’s X3/X4 build** — When the bootloader marks an update as pending, Home appears first, followed by **Keep this firmware?** Release all buttons. To accept, hold **Keep** for two seconds, release it and wait for Home to return. To decline, press **Revert** or **Power**, or wait 60 seconds. The device restarts without confirming. A reset while pending lets a compatible bootloader return to a previous valid app. A freeze before the prompt may require a manual reset. If the device cannot read its boot state, it shows an error and powers down to protect the fallback slot.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
